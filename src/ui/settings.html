@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>QuickAnswer — Impostazioni</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .mode-option {
+      border: 1px solid var(--border);
+      background: #10131a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .mode-option:hover {
+      background: #181c26;
+    }
+
+    .mode-option.selected {
+      border-color: var(--accent);
+      background: rgba(79, 140, 255, 0.1);
+    }
+
+    .mode-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .mode-example {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .hotkey-box {
+      flex: 1;
+      background: #10131a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s;
+    }
+
+    .hotkey-box.recording {
+      border-color: var(--accent);
+      color: #6ea8fe;
+      background: rgba(79, 140, 255, 0.08);
+    }
+
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Impostazioni QuickAnswer</h1>
+        <div class="subtitle">Assistente personale per lo studio con la tua Gemini API key</div>
+      </div>
+    </div>
+
+    <!-- Gemini API Key -->
+    <div class="card">
+      <label class="field-label" for="apiKeyInput">Google Gemini API key</label>
+      <div class="row">
+        <input id="apiKeyInput" type="password" placeholder="Incolla la tua Gemini API key (AIza...)" autocomplete="off" />
+        <button id="toggleKeyBtn" class="btn" type="button">Mostra</button>
+        <button id="testBtn" class="btn" type="button">Verifica connessione</button>
+      </div>
+      <div class="field-hint">
+        Salvata solo in locale sul tuo PC. Ti serve una chiave gratuita?
+        <a id="aiStudioLink">Ottienila gratis su Google AI Studio</a>
+      </div>
+      <div id="testStatus" class="status-msg"></div>
+    </div>
+
+    <!-- Model & Hotkey -->
+    <div class="card">
+      <label class="field-label" for="modelSelect">Modello Gemini Vision</label>
+      <select id="modelSelect" disabled>
+        <option value="gemini-3.5-flash-lite">Inserisci prima la tua API key...</option>
+      </select>
+      <div id="modelHint" class="field-hint">Predefinito: gemini-3.5-flash-lite. L'elenco viene caricato automaticamente dalla tua API key.</div>
+
+      <div style="margin-top: 16px;">
+        <label class="field-label">Scorciatoia globale</label>
+        <div class="row">
+          <div id="hotkeyBox" class="hotkey-box" tabindex="0">Ctrl + Enter</div>
+          <button id="recordHotkeyBtn" class="btn" type="button">Cambia</button>
+          <button id="resetHotkeyBtn" class="btn" type="button">Ripristina</button>
+        </div>
+        <div id="hotkeyHint" class="field-hint">Premi una combinazione di tasti con Ctrl o Alt (predefinito: Ctrl + Enter).</div>
+      </div>
+    </div>
+
+    <!-- Answer Modes -->
+    <div class="card">
+      <label class="field-label">Modalità di risposta</label>
+      <div class="mode-grid" id="modeGrid">
+        <div class="mode-option" data-mode="letter">
+          <div class="mode-title">Solo lettera</div>
+          <div class="mode-example">Esempio: "B"</div>
+        </div>
+        <div class="mode-option" data-mode="choice">
+          <div class="mode-title">Scelta</div>
+          <div class="mode-example">Esempio: "B) Mitocondri"</div>
+        </div>
+        <div class="mode-option" data-mode="short">
+          <div class="mode-title">Spiegazione breve</div>
+          <div class="mode-example">Esempio: "B - Mitocondri, la centrale energetica"</div>
+        </div>
+        <div class="mode-option" data-mode="detailed">
+          <div class="mode-title">Dettagliata</div>
+          <div class="mode-example">Ragionamento completo + clic sul popup per copiare</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toggles -->
+    <div class="card">
+      <div class="toggle-row">
+        <div>
+          <div class="field-label" style="margin-bottom: 0;">Avvia automaticamente con Windows</div>
+          <div class="field-hint" style="margin-top: 2px;">Avvia in silenzio nella tray di sistema all'accesso</div>
+        </div>
+        <label class="switch">
+          <input id="startupToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="field-label" style="margin-bottom: 0;">Salva cronologia domande e risposte</div>
+          <div class="field-hint" style="margin-top: 2px;">Salva solo i testi in locale (gli screenshot non vengono mai salvati)</div>
+        </div>
+        <label class="switch">
+          <input id="historyToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="footer-bar">
+      <div id="saveStatus" class="status-msg" style="margin-top: 0;"></div>
+      <div class="row">
+        <button id="saveBtn" class="btn btn-primary" type="button">Salva impostazioni</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const toggleKeyBtn = document.getElementById('toggleKeyBtn');
+    const testBtn = document.getElementById('testBtn');
+    const testStatus = document.getElementById('testStatus');
+    const aiStudioLink = document.getElementById('aiStudioLink');
+    const modelSelect = document.getElementById('modelSelect');
+    const modelHint = document.getElementById('modelHint');
+    const hotkeyBox = document.getElementById('hotkeyBox');
+    const recordHotkeyBtn = document.getElementById('recordHotkeyBtn');
+    const resetHotkeyBtn = document.getElementById('resetHotkeyBtn');
+    const hotkeyHint = document.getElementById('hotkeyHint');
+    const modeGrid = document.getElementById('modeGrid');
+    const startupToggle = document.getElementById('startupToggle');
+    const historyToggle = document.getElementById('historyToggle');
+    const saveBtn = document.getElementById('saveBtn');
+    const saveStatus = document.getElementById('saveStatus');
+
+    let currentHotkey = 'CommandOrControl+Return';
+    let currentMode = 'choice';
+    let savedModel = DEFAULT_MODEL;
+    let isRecording = false;
+    let fetchTimer = null;
+
+    function formatHotkey(accel) {
+      return (accel || 'CommandOrControl+Return')
+        .replace(/CommandOrControl/g, 'Ctrl')
+        .replace(/Control/g, 'Ctrl')
+        .replace(/Return/g, 'Enter')
+        .split('+')
+        .join(' + ');
+    }
+
+    function setSelectedMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-option').forEach((el) => {
+        el.classList.toggle('selected', el.dataset.mode === mode);
+      });
+    }
+
+    async function refreshModelsFromApi(apiKey, autoPersistIfSwitched = false) {
+      const trimmed = (apiKey || '').trim();
+      if (!trimmed) {
+        modelSelect.innerHTML = '<option value="gemini-3.5-flash-lite">Inserisci prima la tua API key...</option>';
+        modelSelect.disabled = true;
+        modelHint.textContent = "Predefinito: gemini-3.5-flash-lite. L'elenco viene caricato automaticamente dalla tua API key.";
+        return;
+      }
+
+      modelSelect.disabled = true;
+      modelSelect.innerHTML = '<option value="">Caricamento modelli disponibili...</option>';
+
+      try {
+        const models = await window.quickAnswer.listModels(trimmed);
+        if (!models || models.length === 0) {
+          modelSelect.innerHTML = '<option value="gemini-3.5-flash-lite">Nessun modello vision trovato</option>';
+          modelHint.textContent = 'Nessun modello compatibile con le immagini restituito dalla tua API key.';
+          return;
+        }
+
+        modelSelect.innerHTML = '';
+        models.forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.label;
+          modelSelect.appendChild(opt);
+        });
+        modelSelect.disabled = false;
+
+        const targetStillExists = models.some((m) => m.id === savedModel);
+        if (targetStillExists) {
+          modelSelect.value = savedModel;
+        } else {
+          const hasDefault = models.some((m) => m.id === DEFAULT_MODEL);
+          const fallback = hasDefault ? DEFAULT_MODEL : models[0].id;
+          savedModel = fallback;
+          modelSelect.value = fallback;
+          if (autoPersistIfSwitched) {
+            await window.quickAnswer.saveSettings({ model: fallback });
+          }
+        }
+
+        modelHint.textContent = `${models.length} modelli vision disponibili per la tua API key (più recenti Flash in alto).`;
+      } catch (err) {
+        modelSelect.innerHTML = `<option value="${DEFAULT_MODEL}">${DEFAULT_MODEL} (predefinito)</option>`;
+        modelSelect.disabled = false;
+        modelHint.textContent = err.message || 'Impossibile caricare la lista dei modelli.';
+      }
+    }
+
+    async function init() {
+      const settings = await window.quickAnswer.getSettings();
+
+      apiKeyInput.value = settings.apiKey || '';
+      savedModel = settings.model || DEFAULT_MODEL;
+      currentHotkey = settings.hotkey || 'CommandOrControl+Return';
+      hotkeyBox.textContent = formatHotkey(currentHotkey);
+      setSelectedMode(settings.answerMode || 'choice');
+      startupToggle.checked = Boolean(settings.startWithWindows);
+      historyToggle.checked = settings.saveHistory !== false;
+
+      if (settings.apiKey) {
+        await refreshModelsFromApi(settings.apiKey, true);
+      }
+    }
+
+    window.quickAnswer.onSettingsChanged((settings) => {
+      if (settings && settings.answerMode) {
+        setSelectedMode(settings.answerMode);
+      }
+    });
+
+    apiKeyInput.addEventListener('input', () => {
+      if (fetchTimer) clearTimeout(fetchTimer);
+      fetchTimer = setTimeout(() => {
+        refreshModelsFromApi(apiKeyInput.value, false);
+      }, 450);
+    });
+
+    toggleKeyBtn.addEventListener('click', () => {
+      const hidden = apiKeyInput.type === 'password';
+      apiKeyInput.type = hidden ? 'text' : 'password';
+      toggleKeyBtn.textContent = hidden ? 'Nascondi' : 'Mostra';
+    });
+
+    aiStudioLink.addEventListener('click', () => {
+      window.quickAnswer.openExternal('https://aistudio.google.com/apikey');
+    });
+
+    testBtn.addEventListener('click', async () => {
+      testBtn.disabled = true;
+      testStatus.className = 'status-msg';
+      testStatus.textContent = 'Verifica della connessione con Gemini...';
+      try {
+        await refreshModelsFromApi(apiKeyInput.value, false);
+        const chosenModel = modelSelect.value || DEFAULT_MODEL;
+        const res = await window.quickAnswer.testConnection(apiKeyInput.value, chosenModel);
+        testStatus.className = 'status-msg ok';
+        testStatus.textContent = res.message;
+      } catch (err) {
+        testStatus.className = 'status-msg err';
+        testStatus.textContent = err.message || 'Connessione non riuscita.';
+      } finally {
+        testBtn.disabled = false;
+      }
+    });
+
+    modeGrid.addEventListener('click', (e) => {
+      const opt = e.target.closest('.mode-option');
+      if (opt) setSelectedMode(opt.dataset.mode);
+    });
+
+    function startRecording() {
+      isRecording = true;
+      hotkeyBox.classList.add('recording');
+      hotkeyBox.textContent = 'Premi la nuova combinazione (Ctrl/Alt + Tasto)...';
+      hotkeyBox.focus();
+    }
+
+    function stopRecording() {
+      isRecording = false;
+      hotkeyBox.classList.remove('recording');
+      hotkeyBox.textContent = formatHotkey(currentHotkey);
+    }
+
+    recordHotkeyBtn.addEventListener('click', startRecording);
+    hotkeyBox.addEventListener('click', startRecording);
+
+    resetHotkeyBtn.addEventListener('click', () => {
+      currentHotkey = 'CommandOrControl+Return';
+      stopRecording();
+      hotkeyHint.style.color = '';
+      hotkeyHint.textContent = 'Ripristinato il valore predefinito: Ctrl + Enter';
+    });
+
+    function mapKeyToAccelerator(e) {
+      const ignore = ['Control', 'Alt', 'Shift', 'Meta'];
+      if (ignore.includes(e.key)) return null;
+
+      if (!e.ctrlKey && !e.altKey) {
+        return { error: 'La scorciatoia deve includere Ctrl o Alt.' };
+      }
+
+      const parts = [];
+      if (e.ctrlKey) parts.push('CommandOrControl');
+      if (e.altKey) parts.push('Alt');
+      if (e.shiftKey) parts.push('Shift');
+
+      let keyName = e.key;
+      if (keyName === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') keyName = 'Return';
+      else if (keyName === ' ' || e.code === 'Space') keyName = 'Space';
+      else if (keyName.length === 1) keyName = keyName.toUpperCase();
+      else if (keyName === 'ArrowUp') keyName = 'Up';
+      else if (keyName === 'ArrowDown') keyName = 'Down';
+      else if (keyName === 'ArrowLeft') keyName = 'Left';
+      else if (keyName === 'ArrowRight') keyName = 'Right';
+
+      parts.push(keyName);
+      return { accelerator: parts.join('+') };
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!isRecording) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.key === 'Escape') {
+        stopRecording();
+        return;
+      }
+
+      const res = mapKeyToAccelerator(e);
+      if (!res) return;
+      if (res.error) {
+        hotkeyHint.style.color = '#f87171';
+        hotkeyHint.textContent = res.error;
+        return;
+      }
+
+      currentHotkey = res.accelerator;
+      hotkeyHint.style.color = '';
+      hotkeyHint.textContent = 'Premi una combinazione di tasti con Ctrl o Alt (predefinito: Ctrl + Enter).';
+      stopRecording();
+    });
+
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      saveStatus.className = 'status-msg';
+      saveStatus.textContent = 'Salvataggio...';
+
+      try {
+        const chosenModel = modelSelect.value || DEFAULT_MODEL;
+        savedModel = chosenModel;
+
+        const result = await window.quickAnswer.saveSettings({
+          apiKey: apiKeyInput.value.trim(),
+          model: chosenModel,
+          hotkey: currentHotkey,
+          answerMode: currentMode,
+          startWithWindows: startupToggle.checked,
+          saveHistory: historyToggle.checked
+        });
+
+        if (!result.hotkeyOk) {
+          saveStatus.className = 'status-msg err';
+          saveStatus.textContent = "Impostazioni salvate, ma la scorciatoia è già in uso da un'altra app.";
+        } else {
+          saveStatus.className = 'status-msg ok';
+          saveStatus.textContent = 'Impostazioni salvate!';
+        }
+      } catch (err) {
+        saveStatus.className = 'status-msg err';
+        saveStatus.textContent = 'Impossibile salvare le impostazioni.';
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

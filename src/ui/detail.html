@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>QuickAnswer — Spiegazione dettagliata</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .detail-body {
+      white-space: pre-wrap;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text);
+      max-height: calc(100vh - 155px);
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Spiegazione dettagliata</h1>
+        <div class="subtitle">Ragionamento completo e analisi delle opzioni</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="content" class="detail-body">Caricamento...</div>
+    </div>
+
+    <div class="footer">
+      <button id="copyBtn" class="btn btn-primary">Copia spiegazione</button>
+      <button id="closeBtn" class="btn">Chiudi</button>
+    </div>
+  </div>
+
+  <script>
+    const contentEl = document.getElementById('content');
+    const copyBtn = document.getElementById('copyBtn');
+    const closeBtn = document.getElementById('closeBtn');
+    let fullText = '';
+
+    window.quickAnswer.onDetailData((data) => {
+      fullText = data?.fullExplanation || data?.answer || '';
+      contentEl.textContent = fullText;
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      await window.quickAnswer.copyText(fullText);
+      const prev = copyBtn.textContent;
+      copyBtn.textContent = 'Copiato!';
+      setTimeout(() => { copyBtn.textContent = prev; }, 1600);
+    });
+
+    closeBtn.addEventListener('click', () => {
+      window.quickAnswer.closeWindow();
+    });
+  </script>
+</body>
+</html>

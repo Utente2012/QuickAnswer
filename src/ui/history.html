@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>QuickAnswer — Cronologia</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: calc(100vh - 190px);
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+    }
+
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      background: #232838;
+      color: #a9b4cc;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .answer-text {
+      font-size: 13.5px;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 110px;
+      overflow: hidden;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 48px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Cronologia risposte</h1>
+        <div class="subtitle">Salvata in locale sul tuo PC (gli screenshot non vengono mai salvati)</div>
+      </div>
+      <div class="row">
+        <label class="row" style="gap: 8px; font-size: 13px; color: var(--text-muted); cursor: pointer;">
+          <span>Salva cronologia</span>
+          <label class="switch">
+            <input id="saveHistoryToggle" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </label>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input id="searchInput" type="text" placeholder="Cerca nelle risposte salvate..." />
+      <button id="clearBtn" class="btn btn-danger" type="button">Cancella cronologia</button>
+    </div>
+
+    <div id="list" class="list"></div>
+  </div>
+
+  <script>
+    const listEl = document.getElementById('list');
+    const searchInput = document.getElementById('searchInput');
+    const clearBtn = document.getElementById('clearBtn');
+    const saveHistoryToggle = document.getElementById('saveHistoryToggle');
+
+    const MODE_LABELS = {
+      letter: 'Solo lettera',
+      choice: 'Scelta',
+      short: 'Spiegazione breve',
+      detailed: 'Dettagliata'
+    };
+
+    let allItems = [];
+    let confirmClear = false;
+
+    function formatDate(iso) {
+      try {
+        return new Date(iso).toLocaleString('it-IT');
+      } catch {
+        return iso;
+      }
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = q
+        ? allItems.filter((item) =>
+            (item.fullExplanation || item.answer || '').toLowerCase().includes(q)
+          )
+        : allItems;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty">${
+          allItems.length === 0
+            ? 'Nessuna risposta salvata. Premi Ctrl + Enter su una domanda per iniziare.'
+            : 'Nessuna risposta corrispondente trovata.'
+        }</div>`;
+        return;
+      }
+
+      listEl.innerHTML = '';
+      filtered.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'item';
+
+        const top = document.createElement('div');
+        top.className = 'item-top';
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        const modeLabel = MODE_LABELS[item.mode] || 'Scelta';
+        meta.innerHTML = `<span class="pill">${modeLabel}</span><span>${formatDate(
+          item.timestamp
+        )}</span>`;
+
+        const actions = document.createElement('div');
+        actions.className = 'row';
+
+        const viewBtn = document.createElement('button');
+        viewBtn.className = 'btn btn-sm';
+        viewBtn.textContent = 'Apri';
+        viewBtn.addEventListener('click', () => {
+          window.quickAnswer.openDetailFromPopup({
+            answer: item.answer,
+            fullExplanation: item.fullExplanation || item.answer
+          });
+        });
+
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'btn btn-sm';
+        copyBtn.textContent = 'Copia';
+        copyBtn.addEventListener('click', async () => {
+          await window.quickAnswer.copyText(item.fullExplanation || item.answer);
+          copyBtn.textContent = 'Copiato';
+          setTimeout(() => { copyBtn.textContent = 'Copia'; }, 1400);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn btn-sm btn-danger';
+        delBtn.textContent = 'Elimina';
+        delBtn.addEventListener('click', async () => {
+          allItems = await window.quickAnswer.deleteHistoryItem(item.id);
+          render();
+        });
+
+        actions.append(viewBtn, copyBtn, delBtn);
+        top.append(meta, actions);
+
+        const textEl = document.createElement('div');
+        textEl.className = 'answer-text';
+        textEl.textContent = item.fullExplanation || item.answer || '';
+
+        card.append(top, textEl);
+        listEl.appendChild(card);
+      });
+    }
+
+    async function init() {
+      const [settings, history] = await Promise.all([
+        window.quickAnswer.getSettings(),
+        window.quickAnswer.getHistory()
+      ]);
+      saveHistoryToggle.checked = settings.saveHistory !== false;
+      allItems = history;
+      render();
+    }
+
+    saveHistoryToggle.addEventListener('change', async () => {
+      await window.quickAnswer.saveSettings({ saveHistory: saveHistoryToggle.checked });
+    });
+
+    searchInput.addEventListener('input', render);
+
+    clearBtn.addEventListener('click', async () => {
+      if (!confirmClear) {
+        confirmClear = true;
+        clearBtn.textContent = 'Confermi?';
+        setTimeout(() => {
+          confirmClear = false;
+          clearBtn.textContent = 'Cancella cronologia';
+        }, 3000);
+        return;
+      }
+      confirmClear = false;
+      clearBtn.textContent = 'Cancella cronologia';
+      allItems = await window.quickAnswer.clearHistory();
+      render();
+    });
+
+    init();
+  </script>
+</body>
+</html>
